@@ -6,9 +6,11 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gate"] }],
   "observability": { "enabled": false },
   "vars": {
-    "MODEL": "claude-opus-5-6",
+    "MODEL": "claude-haiku-5-5",
+    "MODEL_PHOTO": "claude-sonnet-5-6",
     "ORIGIN": "https://jesoon0917-sys.github.io",
     "TOKEN_SHA256": "ebca284ee245f606db07911e4e0113f069830873e6891e5b5188342975201159",
+    "MASTER_SHA256": "6bc7e0447b55adebeb1c87c1a6bb61efe9a185c1b1f3b0c7b7e9b924b284db23",
     "DAILY_USD": "2",
     "MONTHLY_USD": "10"
   }
