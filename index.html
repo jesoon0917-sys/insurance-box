@@ -7,7 +7,7 @@ form{width:min(400px,100%);background:light-dark(#fff,#14302f);border-radius:18p
 $('f').onsubmit=async e=>{e.preventDefault();const b=$('b');say('');b.disabled=true;b.textContent='여는 중';let step='net';
 try{const r=await fetch('d/0.bin',{cache:'no-cache'});if(!r.ok)throw 0;const buf=await r.arrayBuffer();step='old';if(!window.DecompressionStream||!crypto.subtle)throw 0;
 const km=await crypto.subtle.importKey('raw',new TextEncoder().encode($('p').value.toLowerCase().replace(/[^a-z0-9]/g,'')),'PBKDF2',false,['deriveKey']);
-const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:Uint8Array.from(atob('Qx3Q/WxM/w1KRV3pZm4m1A=='),c=>c.charCodeAt(0)),iterations:1000000},km,{name:'AES-GCM',length:256},false,['decrypt']);
+const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:new Uint8Array(buf,0,16),iterations:1000000},km,{name:'AES-GCM',length:256},false,['decrypt']);
 const open=async a=>new Response(new Blob([await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(a,0,12)},key,new Uint8Array(a,12))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-step='pw';const html=await open(buf);window.__open=open;document.open();document.write(html);document.close()}
+step='pw';const html=await open(buf.slice(16));window.__open=open;document.open();document.write(html);document.close()}
 catch(x){b.disabled=false;b.textContent='열기';say(step==='net'?'내용을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.':step==='old'?'이 브라우저에서는 열 수 없습니다. 크롬이나 사파리를 최신으로 바꿔 주세요.':'비밀번호가 맞지 않습니다. 받은 그대로 다시 넣어 주세요.');$('p').focus()}}})()</script></body></html>
