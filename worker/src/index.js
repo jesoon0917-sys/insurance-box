@@ -110,7 +110,7 @@ export class Gate extends DurableObject {
           send(m.stop_reason === 'refusal' ? { e: 'refused' } : { done: 1, cut: m.stop_reason === 'max_tokens' });
         } catch (x) {
           settle(part());
-          send({ e: x instanceof Anthropic.RateLimitError ? 'rate_limited' : x instanceof Anthropic.AuthenticationError || x instanceof Anthropic.PermissionDeniedError ? 'unavailable' : 'failed' });
+          send({ e: x instanceof Anthropic.RateLimitError ? 'rate_limited' : x instanceof Anthropic.AuthenticationError || x instanceof Anthropic.PermissionDeniedError ? 'unavailable' : 'failed', why: [x?.status, x?.error?.error?.type, String(x?.error?.error?.message || x?.name || '').slice(0, 160)].filter(Boolean).join(' ') });
         }
         try { c.close(); } catch {}
       },
