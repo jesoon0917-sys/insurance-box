@@ -1,0 +1,9 @@
+{
+  "name": "insurance-box-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "dependencies": { "@anthropic-ai/sdk": "1.25.0" },
+  "devDependencies": { "wrangler": "4.177.0" }
+}
