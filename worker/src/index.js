@@ -5,7 +5,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 
-const MAX_BODY = 12e6, MAX_TEXT = 200000, MAX_TOKENS = 12000, MAX_BOX = 6e5, PER_MIN = 10, AT_ONCE = 3;
+const MAX_BODY = 12e6, MAX_TEXT = 200000, MAX_TOKENS = 12000, MAX_TOKENS_PHOTO = 20000, MAX_BOX = 6e5, PER_MIN = 15, AT_ONCE = 3;
 // 100만 토큰당 달러. 목록에 없는 모델은 비싼 쪽으로 센다. Haiku 5.5는 10만 토큰이 넘으면 비싸진다
 const rate = (model, tokens) => model === 'claude-haiku-5-5' ? (tokens > 1e5 ? [0.5, 2.5] : [0.1, 0.5]) : PRICE[model] || [10, 50];
 const PRICE = { 'claude-opus-5-6': [4, 20], 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-6': [2, 10], 'claude-sonnet-5-5': [2, 10], 'claude-sonnet-5': [2, 10] };
@@ -81,7 +81,7 @@ export class Gate extends DurableObject {
     if (!b) return out(env, 400, { code: 'bad_request' });
     // 시작하기 전에 가장 비쌀 때의 금액을 잡아 두고, 끝나면 실제 금액으로 바꾼다
     const model = b.images ? env.MODEL_PHOTO : env.MODEL, guess = b.chars * 1.2 + b.images * 5000;
-    const [pi, po] = rate(model, guess), inGuess = guess * pi / 1e6, hold = inGuess + MAX_TOKENS * po / 1e6;
+    const [pi, po] = rate(model, guess), inGuess = guess * pi / 1e6, max = b.images ? MAX_TOKENS_PHOTO : MAX_TOKENS, hold = inGuess + max * po / 1e6;
     const keys = this.keys(), [day, mon] = keys.map(k => this.ctx.storage.kv.get(k) || 0);
     if (day + hold > Number(env.DAILY_USD)) return out(env, 429, { code: 'budget_day' });
     if (mon + hold > Number(env.MONTHLY_USD)) return out(env, 429, { code: 'budget_month' });
@@ -90,7 +90,7 @@ export class Gate extends DurableObject {
     const settle = usd => { if (settled) return; settled = true; this.live--; this.add(keys, usd - hold); };
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1 });
     const stream = client.beta.messages.stream({
-      model, max_tokens: MAX_TOKENS, system: SYSTEM, messages: b.messages,
+      model, max_tokens: max, system: SYSTEM, messages: b.messages,
       output_config: { effort: 'medium' }, 
       // Haiku는 서버 쪽 대체 모델을 지원하지 않는다
       ...(model.includes('haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
@@ -99,6 +99,8 @@ export class Gate extends DurableObject {
     const body = new ReadableStream({
       start: async c => {
         const send = o => { try { c.enqueue(enc.encode(JSON.stringify(o) + '\n')); } catch {} };
+        // 오래 생각하는 동안에도 페이지가 연결이 살아 있음을 알게 한다
+        const beat = setInterval(() => send({ s: 1 }), 1e4);
         try {
           for await (const e of stream) {
             if (e.type === 'message_start') { started = true; send({ s: 1 }); }
@@ -112,6 +114,7 @@ export class Gate extends DurableObject {
           settle(part());
           send({ e: x instanceof Anthropic.RateLimitError ? 'rate_limited' : x instanceof Anthropic.AuthenticationError || x instanceof Anthropic.PermissionDeniedError ? 'unavailable' : 'failed', why: [x?.status, x?.error?.error?.type, String(x?.error?.error?.message || x?.name || '').slice(0, 160)].filter(Boolean).join(' ') });
         }
+        clearInterval(beat);
         try { c.close(); } catch {}
       },
       cancel: () => { settle(part()); stream.abort(); },
